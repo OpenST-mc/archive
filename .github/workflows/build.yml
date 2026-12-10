@@ -12,6 +12,8 @@ on:
       - '**/*.rar'
       - 'scripts/**'
       - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
     inputs:
       force_images:
@@ -20,28 +22,39 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: archive-build
-  cancel-in-progress: false
+  queue: max
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '20'
+          node-version: '24.22.1'
+          cache: npm
 
       - name: Install Dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Force Rebuild Images
-        if: github.event_name == 'workflow_dispatch' && github.event.inputs.force_images == 'true'
+        if: github.event_name == 'workflow_dispatch' && inputs.force_images
         run: rm -f _meta/image-cache.json
 
       # .meta.json（稳定 id / 存档 sha256）、标签落位、预览图 / 缩略图、索引
@@ -49,18 +62,16 @@ jobs:
         run: node scripts/build.js
 
       - name: Commit Artifacts
-        id: autocommit
-        uses: stefanzweifel/git-auto-commit-action@v5
+        uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7.3.1
         with:
-          commit_message: "chore: 自动重建元数据、索引与图片 [skip ci]"
-          # 预览图 / 缩略图、_meta/image-cache.json 与索引）
+          commit_message: 'chore: 自动重建元数据、索引与图片'
 
-      # 仅在产物有实际变更时通知网站库更新子模块指针并部署
+      # 即使没有新产物，也可重发已验证的版本。
       - name: Dispatch Website Update
-        if: steps.autocommit.outputs.changes_detected == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
         run: |
-          curl -sSf -X POST \
-            -H "Authorization: Bearer ${{ secrets.SITE_DISPATCH_TOKEN }}" \
-            -H "Accept: application/vnd.github+json" \
-            https://api.github.com/repos/OpenST-mc/website/dispatches \
-            -d '{"event_type":"archive-update","client_payload":{"repo":"${{ github.repository }}","sha":"${{ github.sha }}"}}'
+          gh api repos/OpenST-mc/website/dispatches \
+            -f event_type=archive-update \
+            -f 'client_payload[repo]=OpenST-mc/archive' \
+            -f "client_payload[sha]=$(git rev-parse HEAD)"
