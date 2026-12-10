@@ -286,36 +286,42 @@ async function buildOne(item, idOwners, idState, imageCache, stats) {
   const previewPath = path.join(dir, 'preview.webp');
   const thumbPath = path.join(dir, 'thumb.webp');
   const srcPath = srcImg ? path.join(dir, srcImg) : '';
-  const srcHash = srcImg ? sha256File(srcPath) : '';
+  let srcHash = srcImg ? sha256File(srcPath) : '';
   const cached = imageCache[meta.id];
   const sourceChanged = Boolean(srcImg) && (!cached || cached.source !== srcImg || cached.sourceSha256 !== srcHash);
-  if (srcImg) {
-    imageCache[meta.id] = { source: srcImg, sourceSha256: srcHash };
-  } else {
-    delete imageCache[meta.id];
-  }
 
-  // 详情图统一产出 preview.webp；源图本身就是 preview.webp 时跳过（避免二次有损压缩）
+  // 校验已有产物（包括已缓存的同名源图）；有界 WebP 不重复有损压缩。
+  let hasWebp = false;
   let previewUpdated = false;
-  if (srcImg && srcImg.toLowerCase() !== 'preview.webp' && (sourceChanged || !fs.existsSync(previewPath))) {
-    try {
-      await sharp(srcPath)
-        .resize(PREVIEW_MAX, PREVIEW_MAX, { fit: 'inside', withoutEnlargement: true })
-        .webp({ quality: 80, effort: 2 })
-        .toFile(previewPath);
-      previewUpdated = true;
-      stats.previews++;
-      console.log(`优化图片: ${relDir}/${srcImg}`);
-    } catch (e) {
-      console.warn(`图片转换失败 ${relDir}: ${e.message}`);
+  if (srcImg) {
+    const metadata = await sharp(previewPath).metadata().catch(() => null);
+    hasWebp = metadata?.format === 'webp' && metadata.width <= PREVIEW_MAX && metadata.height <= PREVIEW_MAX;
+    if (!hasWebp || (sourceChanged && srcPath !== previewPath)) {
+      const temporaryPath = path.join(dir, `.preview-${crypto.randomUUID()}.webp`);
+      try {
+        await sharp(srcPath)
+          .resize(PREVIEW_MAX, PREVIEW_MAX, { fit: 'inside', withoutEnlargement: true })
+          .webp({ quality: 80, effort: 2 })
+          .toFile(temporaryPath);
+        fs.renameSync(temporaryPath, previewPath);
+        if (srcPath === previewPath) srcHash = sha256File(previewPath);
+        hasWebp = true;
+        previewUpdated = true;
+        stats.previews++;
+        console.log(`优化图片: ${relDir}/${srcImg}`);
+      } catch (e) {
+        console.warn(`图片转换失败 ${relDir}: ${e.message}`);
+      } finally {
+        fs.rmSync(temporaryPath, { force: true });
+      }
+    } else {
+      previewUpdated = sourceChanged;
     }
-  } else if (srcImg && srcImg.toLowerCase() === 'preview.webp' && sourceChanged) {
-    previewUpdated = true;
   }
-  const hasWebp = Boolean(srcImg) && fs.existsSync(previewPath);
 
   // 卡片缩略图：≤480px webp，站点列表直接使用，避免加载详情大图
   let hasThumb = false;
+  let thumbFailed = false;
   if (hasWebp) {
     if (previewUpdated || !fs.existsSync(thumbPath)) {
       try {
@@ -326,6 +332,7 @@ async function buildOne(item, idOwners, idState, imageCache, stats) {
         stats.thumbs++;
         console.log(`生成缩略图: ${relDir}/thumb.webp`);
       } catch (e) {
+        thumbFailed = true;
         console.warn(`缩略图生成失败 ${relDir}: ${e.message}`);
       }
     }
@@ -333,6 +340,11 @@ async function buildOne(item, idOwners, idState, imageCache, stats) {
   } else if (fs.existsSync(thumbPath)) {
     fs.rmSync(thumbPath);
     console.log(`清理缩略图: ${relDir}/thumb.webp`);
+  }
+  if (hasWebp && !thumbFailed && (!sourceChanged || previewUpdated)) {
+    imageCache[meta.id] = { source: srcImg, sourceSha256: srcHash };
+  } else {
+    delete imageCache[meta.id];
   }
 
   const folder = path.posix.basename(relDir);
