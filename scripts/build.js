@@ -430,13 +430,17 @@ async function main() {
   }
   writeIfChanged(path.join(ROOT, '_meta/index-by-id.json'), JSON.stringify(byId, null, 2));
 
+  const manifestFile = path.join(ROOT, 'data/release.json');
+  const previous = fs.existsSync(manifestFile) ? JSON.parse(fs.readFileSync(manifestFile, 'utf8')) : [];
+  const previousAliases = new Map(previous.map((entry) => [entry.id, entry.aliases]));
   const manifest = entries.map((entry) => ({
     ...entry,
     folderPath: path.posix.join(entry.category, entry.folder),
     files: byId[entry.id].files,
-    aliases: [entry.folder],
+    sourceSha256: imageCache[entry.id].sourceSha256,
+    aliases: [...new Set([entry.folder, ...(previousAliases.get(entry.id) || [])])],
   }));
-  writeIfChanged(path.join(ROOT, 'data/release.json'), JSON.stringify(manifest));
+  writeIfChanged(manifestFile, JSON.stringify(manifest));
 
   // 图片派生缓存：源图内容哈希，保证 CI 全新检出也能正确增量重建
   const sortedCache = {};
