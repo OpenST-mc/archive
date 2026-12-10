@@ -430,6 +430,14 @@ async function main() {
   }
   writeIfChanged(path.join(ROOT, '_meta/index-by-id.json'), JSON.stringify(byId, null, 2));
 
+  const manifest = entries.map((entry) => ({
+    ...entry,
+    folderPath: path.posix.join(entry.category, entry.folder),
+    files: byId[entry.id].files,
+    aliases: [entry.folder],
+  }));
+  writeIfChanged(path.join(ROOT, 'data/release.json'), JSON.stringify(manifest));
+
   // 图片派生缓存：源图内容哈希，保证 CI 全新检出也能正确增量重建
   const sortedCache = {};
   for (const id of Object.keys(imageCache).sort()) sortedCache[id] = imageCache[id];
