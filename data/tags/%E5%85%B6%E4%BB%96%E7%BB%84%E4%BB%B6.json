@@ -13,6 +13,8 @@
     "category": "其他杂物/进阶组件/潜影盒硬盘",
     "preview": "/content/其他杂物/进阶组件/潜影盒硬盘/512容量编码盒子RAM/preview.webp",
     "thumb": "/content/其他杂物/进阶组件/潜影盒硬盘/512容量编码盒子RAM/thumb.webp",
+    "original": "/content/其他杂物/进阶组件/潜影盒硬盘/512容量编码盒子RAM/preview.png",
+    "responsive": "/content/其他杂物/进阶组件/潜影盒硬盘/512容量编码盒子RAM/responsive-812e12dd41a84dc2",
     "filename": "disk_drive_512 by wreg.litematic",
     "sha256": "3bf7e4a8c452c1052e804c659712cf57a1cba6d1d522b0a7c17bc7a46e5aaf94"
   },
@@ -29,6 +31,8 @@
     "category": "编码存储科技/其他组件",
     "preview": "/content/编码存储科技/其他组件/6bit 6code二进制移位寄存器shift_register_6bit_6codes/preview.webp",
     "thumb": "/content/编码存储科技/其他组件/6bit 6code二进制移位寄存器shift_register_6bit_6codes/thumb.webp",
+    "original": "/content/编码存储科技/其他组件/6bit 6code二进制移位寄存器shift_register_6bit_6codes/preview.webp",
+    "responsive": "/content/编码存储科技/其他组件/6bit 6code二进制移位寄存器shift_register_6bit_6codes/responsive-ab2cbfe741f39ef9",
     "filename": "6bit 6code二进制移位寄存器shift_register_6bit_6codes[编码相关].litematic",
     "sha256": "3f3a2366b60b79343bab2c87e59ee40fa47e2926d3e4e03cf6089d3c52912996"
   },
@@ -44,6 +48,8 @@
     "category": "编码存储科技/其他组件",
     "preview": "/content/编码存储科技/其他组件/极简手掏式填充物拦截/preview.webp",
     "thumb": "/content/编码存储科技/其他组件/极简手掏式填充物拦截/thumb.webp",
+    "original": "/content/编码存储科技/其他组件/极简手掏式填充物拦截/preview.png",
+    "responsive": "/content/编码存储科技/其他组件/极简手掏式填充物拦截/responsive-bf6eb760aed87d09",
     "filename": "极简手掏式填充物拦截 By 漾绅.litematic",
     "sha256": "f5300bd4ee9674595e01c482594765ca641246032836fcff3f13913ecad461eb"
   }

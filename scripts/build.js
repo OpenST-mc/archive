@@ -9,7 +9,7 @@
 //      冻结的原 sub id，新稿件首次构建时由 CI/CD 用仓库时间生成（同毫秒自增保证唯一），
 //      此后永不改变；不再依赖客户端生成。
 //   4. 版本：存档文件的 sha256 随版本更新写入 .meta.json，历史版本通过 git 历史获取。
-//   5. 图片产物：preview.webp（详情用，≤1000px）与 thumb.webp（卡片用，≤480px）均为 CI 构建产物。
+//   5. 保留原图及 preview.webp、thumb.webp 兼容路径；详情与卡片使用有界的 WebP / AVIF。
 //
 // 产物：
 //   data/index.json          全量稿件条目（id/sha256/...）
@@ -28,6 +28,12 @@ const RESERVED = ['scripts', 'data', '_meta', 'docs', 'node_modules'];
 const PREVIEW_MAX = 1000;
 const THUMB_MAX = 480;
 const THUMB_QUALITY = 75;
+const IMAGE_SIZES = { 'display-640': 640, 'display-1000': PREVIEW_MAX, 'thumb-320': 320, 'thumb-480': THUMB_MAX };
+const IMAGE_ENCODERS = {
+  display: { webp: { quality: 84, effort: 4 }, avif: { quality: 52, effort: 4, chromaSubsampling: '4:4:4' } },
+  thumb: { webp: { quality: THUMB_QUALITY, effort: 4 }, avif: { quality: 48, effort: 4, chromaSubsampling: '4:4:4' } },
+};
+const RESPONSIVE_DIR = /^responsive-[0-9a-f]{16}$/;
 const META_FILE = '.meta.json';
 const KEEP_FILE = '.gitkeep';
 // 与 website 深链 / Worker 校验保持一致的 sub-id 规范格式
@@ -134,19 +140,71 @@ function loadImageCache() {
 }
 
 function writeMeta(dir, meta) {
-  const p = path.join(dir, META_FILE);
-  const text = JSON.stringify(meta, null, 2) + '\n';
-  let current = '';
+  writeIfChanged(path.join(dir, META_FILE), JSON.stringify(meta, null, 2) + '\n');
+}
+
+function writeIfChanged(file, text) {
+  if (!fs.existsSync(file) || fs.readFileSync(file, 'utf-8') !== text) fs.writeFileSync(file, text);
+}
+
+async function writeImage(source, dest, max, format, options) {
+  const temporaryPath = path.join(path.dirname(dest), `.image-${crypto.randomUUID()}`);
   try {
-    current = fs.readFileSync(p, 'utf-8');
-  } catch {
-    current = '';
+    await sharp(source)
+      .autoOrient()
+      .resize(max, max, { fit: 'inside', withoutEnlargement: true })
+      .toFormat(format, options)
+      .toFile(temporaryPath);
+    fs.renameSync(temporaryPath, dest);
+  } finally {
+    fs.rmSync(temporaryPath, { force: true });
   }
-  if (current !== text) {
-    fs.writeFileSync(p, text);
-    return true;
+}
+
+async function buildImages(item, files, cached, stats) {
+  const { dir, relDir } = item;
+  const source = files.find((file) =>
+    file !== 'preview.webp' &&
+    file.toLowerCase().startsWith('preview') &&
+    IMG_EXTS.includes(path.extname(file).toLowerCase()),
+  ) || files.find((file) => file === 'preview.webp');
+  if (!source) throw new Error(`缺少原图: ${relDir}`);
+
+  const srcPath = path.join(dir, source);
+  const sourceSha256 = sha256File(srcPath);
+  const sourceChanged = cached?.source !== source || cached?.sourceSha256 !== sourceSha256;
+  const previewPath = path.join(dir, 'preview.webp');
+  const thumbPath = path.join(dir, 'thumb.webp');
+  // preview.webp 可能就是唯一的全分辨率原图，不在原址重编码。
+  if (source !== 'preview.webp' && (sourceChanged || !fs.existsSync(previewPath))) {
+    await writeImage(srcPath, previewPath, PREVIEW_MAX, 'webp', { quality: 80, effort: 2 });
+    stats.previews++;
   }
-  return false;
+  if (sourceChanged || !fs.existsSync(thumbPath)) {
+    await writeImage(previewPath, thumbPath, THUMB_MAX, 'webp', IMAGE_ENCODERS.thumb.webp);
+    stats.thumbs++;
+  }
+
+  // immutable URL 仅在原图或编码配置变化时更新。
+  const revision = crypto.createHash('sha256')
+    .update(JSON.stringify([sourceSha256, IMAGE_SIZES, IMAGE_ENCODERS, sharp.versions]))
+    .digest('hex').slice(0, 16);
+  const responsive = `responsive-${revision}`;
+  const output = path.join(dir, responsive);
+  fs.mkdirSync(output, { recursive: true });
+  for (const [name, size] of Object.entries(IMAGE_SIZES)) {
+    const encoders = name.startsWith('display-') ? IMAGE_ENCODERS.display : IMAGE_ENCODERS.thumb;
+    for (const [format, options] of Object.entries(encoders)) {
+      const dest = path.join(output, `${name}.${format}`);
+      if (fs.existsSync(dest)) continue;
+      await writeImage(srcPath, dest, size, format, options);
+      stats.variants++;
+    }
+  }
+  for (const stale of files.filter((file) => RESPONSIVE_DIR.test(file) && file !== responsive)) {
+    fs.rmSync(path.join(dir, stale), { recursive: true, force: true });
+  }
+  return { source, sourceSha256, responsive };
 }
 
 // 首次生成：由 CI/CD 以仓库时间产出 `sub-<epoch 毫秒>`，同毫秒自增避免碰撞
@@ -279,61 +337,8 @@ async function buildOne(item, idOwners, idState, imageCache, stats) {
     console.log(`更新存档 sha256: ${relDir} -> ${sha.slice(0, 12)}…`);
   }
 
-  // 图片派生：以源图内容哈希判定是否重建（CI 全新检出无 mtime 依赖）
-  const srcImg = files.find(
-    (f) => IMG_EXTS.includes(path.extname(f).toLowerCase()) && f.toLowerCase().startsWith('preview'),
-  );
-  const previewPath = path.join(dir, 'preview.webp');
-  const thumbPath = path.join(dir, 'thumb.webp');
-  const srcPath = srcImg ? path.join(dir, srcImg) : '';
-  const srcHash = srcImg ? sha256File(srcPath) : '';
-  const cached = imageCache[meta.id];
-  const sourceChanged = Boolean(srcImg) && (!cached || cached.source !== srcImg || cached.sourceSha256 !== srcHash);
-  if (srcImg) {
-    imageCache[meta.id] = { source: srcImg, sourceSha256: srcHash };
-  } else {
-    delete imageCache[meta.id];
-  }
-
-  // 详情图统一产出 preview.webp；源图本身就是 preview.webp 时跳过（避免二次有损压缩）
-  let previewUpdated = false;
-  if (srcImg && srcImg.toLowerCase() !== 'preview.webp' && (sourceChanged || !fs.existsSync(previewPath))) {
-    try {
-      await sharp(srcPath)
-        .resize(PREVIEW_MAX, PREVIEW_MAX, { fit: 'inside', withoutEnlargement: true })
-        .webp({ quality: 80, effort: 2 })
-        .toFile(previewPath);
-      previewUpdated = true;
-      stats.previews++;
-      console.log(`优化图片: ${relDir}/${srcImg}`);
-    } catch (e) {
-      console.warn(`图片转换失败 ${relDir}: ${e.message}`);
-    }
-  } else if (srcImg && srcImg.toLowerCase() === 'preview.webp' && sourceChanged) {
-    previewUpdated = true;
-  }
-  const hasWebp = Boolean(srcImg) && fs.existsSync(previewPath);
-
-  // 卡片缩略图：≤480px webp，站点列表直接使用，避免加载详情大图
-  let hasThumb = false;
-  if (hasWebp) {
-    if (previewUpdated || !fs.existsSync(thumbPath)) {
-      try {
-        await sharp(previewPath)
-          .resize(THUMB_MAX, THUMB_MAX, { fit: 'inside', withoutEnlargement: true })
-          .webp({ quality: THUMB_QUALITY, effort: 4 })
-          .toFile(thumbPath);
-        stats.thumbs++;
-        console.log(`生成缩略图: ${relDir}/thumb.webp`);
-      } catch (e) {
-        console.warn(`缩略图生成失败 ${relDir}: ${e.message}`);
-      }
-    }
-    hasThumb = fs.existsSync(thumbPath);
-  } else if (fs.existsSync(thumbPath)) {
-    fs.rmSync(thumbPath);
-    console.log(`清理缩略图: ${relDir}/thumb.webp`);
-  }
+  const { source, sourceSha256, responsive } = await buildImages(item, files, imageCache[meta.id], stats);
+  imageCache[meta.id] = { source, sourceSha256 };
 
   const folder = path.posix.basename(relDir);
   const category = posixDir(relDir);
@@ -345,8 +350,10 @@ async function buildOne(item, idOwners, idState, imageCache, stats) {
     tags: Array.isArray(info.tags) ? info.tags : [],
     description: info.description || '',
     category,
-    preview: hasWebp ? `/content/${prefix}/preview.webp` : '',
-    thumb: hasThumb ? `/content/${prefix}/thumb.webp` : '',
+    preview: `/content/${prefix}/preview.webp`,
+    thumb: `/content/${prefix}/thumb.webp`,
+    original: `/content/${prefix}/${source}`,
+    responsive: `/content/${prefix}/${responsive}`,
     filename: archiveFile,
     sha256: sha,
     folder,
@@ -374,7 +381,7 @@ async function main() {
     if (m) idState.lastMs = Math.max(idState.lastMs, Number(m[1]));
   }
 
-  const stats = { newMetas: 0, shaUpdates: 0, previews: 0, thumbs: 0 };
+  const stats = { newMetas: 0, shaUpdates: 0, previews: 0, thumbs: 0, variants: 0 };
   const imageCache = loadImageCache();
   const seenIds = new Set();
   const entries = [];
@@ -392,16 +399,19 @@ async function main() {
   // 全量索引
   fs.mkdirSync(path.join(ROOT, 'data'), { recursive: true });
   const indexEntries = entries.map(({ folder, ...rest }) => rest);
-  fs.writeFileSync(path.join(ROOT, 'data/index.json'), JSON.stringify(indexEntries, null, 2));
+  writeIfChanged(path.join(ROOT, 'data/index.json'), JSON.stringify(indexEntries, null, 2));
 
   // 按标签分片索引
   const tagDir = path.join(ROOT, 'data/tags');
-  fs.rmSync(tagDir, { recursive: true, force: true });
   fs.mkdirSync(tagDir, { recursive: true });
+  const staleTags = new Set(listFiles(tagDir));
   for (const t of new Set(entries.flatMap((r) => r.tags))) {
     const shard = indexEntries.filter((r) => r.tags.includes(t));
-    fs.writeFileSync(path.join(tagDir, encodeURIComponent(t) + '.json'), JSON.stringify(shard, null, 2));
+    const name = encodeURIComponent(t) + '.json';
+    writeIfChanged(path.join(tagDir, name), JSON.stringify(shard, null, 2));
+    staleTags.delete(name);
   }
+  for (const name of staleTags) fs.rmSync(path.join(tagDir, name));
 
   // Worker 用稳定 id 定位表：记录真实相对路径与文件清单
   fs.mkdirSync(path.join(ROOT, '_meta'), { recursive: true });
@@ -413,21 +423,34 @@ async function main() {
     const entry = {
       name: it.info.name || path.posix.basename(it.relDir),
       category: posixDir(it.relDir),
-      files: listFiles(it.dir),
+      files: listFiles(it.dir).filter((file) => !RESPONSIVE_DIR.test(file)),
       sha256: meta.sha256 || '',
     };
     byId[meta.id] = entry;
   }
-  fs.writeFileSync(path.join(ROOT, '_meta/index-by-id.json'), JSON.stringify(byId, null, 2));
+  writeIfChanged(path.join(ROOT, '_meta/index-by-id.json'), JSON.stringify(byId, null, 2));
+
+  const manifestFile = path.join(ROOT, 'data/release.json');
+  const previous = fs.existsSync(manifestFile) ? JSON.parse(fs.readFileSync(manifestFile, 'utf8')) : [];
+  const previousAliases = new Map(previous.map((entry) => [entry.id, entry.aliases]));
+  const manifest = entries.map((entry) => ({
+    ...entry,
+    folderPath: path.posix.join(entry.category, entry.folder),
+    files: byId[entry.id].files,
+    sourceSha256: imageCache[entry.id].sourceSha256,
+    aliases: [...new Set([entry.folder, ...(previousAliases.get(entry.id) || [])])],
+  }));
+  writeIfChanged(manifestFile, JSON.stringify(manifest));
 
   // 图片派生缓存：源图内容哈希，保证 CI 全新检出也能正确增量重建
   const sortedCache = {};
   for (const id of Object.keys(imageCache).sort()) sortedCache[id] = imageCache[id];
-  fs.writeFileSync(path.join(ROOT, '_meta/image-cache.json'), JSON.stringify(sortedCache, null, 2) + '\n');
+  writeIfChanged(path.join(ROOT, '_meta/image-cache.json'), JSON.stringify(sortedCache, null, 2) + '\n');
 
   console.log(
     `构建完成：${entries.length} 个稿件；落位 ${moved} 个；新建 .meta.json ${stats.newMetas} 份` +
       `；sha256 更新 ${stats.shaUpdates} 个；重建预览 ${stats.previews} 张、缩略图 ${stats.thumbs} 张` +
+      `；响应式图片 ${stats.variants} 张` +
       `；标签分片 ${fs.readdirSync(tagDir).length} 份；新建目录/占位 ${created} 处`,
   );
   console.timeEnd('构建耗时');

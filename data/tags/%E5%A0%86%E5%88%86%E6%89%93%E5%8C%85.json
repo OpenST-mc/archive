@@ -12,6 +12,8 @@
     "category": "潜影盒处理/潜影盒打包机/自适应打包",
     "preview": "/content/潜影盒处理/潜影盒打包机/自适应打包/8倍速自适应计数堆分打包/preview.webp",
     "thumb": "/content/潜影盒处理/潜影盒打包机/自适应打包/8倍速自适应计数堆分打包/thumb.webp",
+    "original": "/content/潜影盒处理/潜影盒打包机/自适应打包/8倍速自适应计数堆分打包/preview.png",
+    "responsive": "/content/潜影盒处理/潜影盒打包机/自适应打包/8倍速自适应计数堆分打包/responsive-3599b2f5eb27dfd4",
     "filename": "8倍速自适应计数堆分打包 By 漾绅.litematic",
     "sha256": "ce7c3a0b17762f5e1f24934141aa98d9f815515e7d8773fd31d282a081f4bca0"
   },
@@ -28,6 +30,8 @@
     "category": "潜影盒处理/潜影盒打包机/堆分打包",
     "preview": "/content/潜影盒处理/潜影盒打包机/堆分打包/对称计数堆分打包/preview.webp",
     "thumb": "/content/潜影盒处理/潜影盒打包机/堆分打包/对称计数堆分打包/thumb.webp",
+    "original": "/content/潜影盒处理/潜影盒打包机/堆分打包/对称计数堆分打包/preview.png",
+    "responsive": "/content/潜影盒处理/潜影盒打包机/堆分打包/对称计数堆分打包/responsive-bfa74f7bf0c4955e",
     "filename": "ideal堆分打包（mini折半）.litematic",
     "sha256": "dd4c235c5c6e7251621da003420e8ab3e828ea7d040b62e28685b77623673a5a"
   }

@@ -12,6 +12,8 @@
     "category": "潜影盒处理/潜影盒打包机/自适应打包",
     "preview": "/content/潜影盒处理/潜影盒打包机/自适应打包/8倍速自适应计数堆分打包/preview.webp",
     "thumb": "/content/潜影盒处理/潜影盒打包机/自适应打包/8倍速自适应计数堆分打包/thumb.webp",
+    "original": "/content/潜影盒处理/潜影盒打包机/自适应打包/8倍速自适应计数堆分打包/preview.png",
+    "responsive": "/content/潜影盒处理/潜影盒打包机/自适应打包/8倍速自适应计数堆分打包/responsive-3599b2f5eb27dfd4",
     "filename": "8倍速自适应计数堆分打包 By 漾绅.litematic",
     "sha256": "ce7c3a0b17762f5e1f24934141aa98d9f815515e7d8773fd31d282a081f4bca0"
   },
@@ -28,6 +30,8 @@
     "category": "潜影盒处理/潜影盒打包机/自适应打包",
     "preview": "/content/潜影盒处理/潜影盒打包机/自适应打包/全局重置自适应打包机 v4.4/preview.webp",
     "thumb": "/content/潜影盒处理/潜影盒打包机/自适应打包/全局重置自适应打包机 v4.4/thumb.webp",
+    "original": "/content/潜影盒处理/潜影盒打包机/自适应打包/全局重置自适应打包机 v4.4/preview.webp",
+    "responsive": "/content/潜影盒处理/潜影盒打包机/自适应打包/全局重置自适应打包机 v4.4/responsive-ef3af3c6ab431eba",
     "filename": "Global reset variable loader 4.4[打包机][自适应打包机].litematic",
     "sha256": "f4158f7056d0807672ee765483d63ee70ba4f358313bacfde654ded495cc7866"
   },
@@ -44,6 +48,8 @@
     "category": "潜影盒处理/潜影盒打包机/自适应打包",
     "preview": "/content/潜影盒处理/潜影盒打包机/自适应打包/Variable Filter V2.1b-r4/preview.webp",
     "thumb": "/content/潜影盒处理/潜影盒打包机/自适应打包/Variable Filter V2.1b-r4/thumb.webp",
+    "original": "/content/潜影盒处理/潜影盒打包机/自适应打包/Variable Filter V2.1b-r4/preview.webp",
+    "responsive": "/content/潜影盒处理/潜影盒打包机/自适应打包/Variable Filter V2.1b-r4/responsive-c8cfd0f77c577ee5",
     "filename": "Variable Filter V2.1b-r4[打包机][自适应打包机].zip",
     "sha256": "3eaf55d3d69407c65f5a18633a7586a56581ffe05111a8d068f8ebb20e69fa96"
   }

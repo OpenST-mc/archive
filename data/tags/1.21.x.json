@@ -12,6 +12,8 @@
     "category": "生产合成/合成站",
     "preview": "/content/生产合成/合成站/29_8K红石原件自动合成系统V2/preview.webp",
     "thumb": "/content/生产合成/合成站/29_8K红石原件自动合成系统V2/thumb.webp",
+    "original": "/content/生产合成/合成站/29_8K红石原件自动合成系统V2/preview.webp",
+    "responsive": "/content/生产合成/合成站/29_8K红石原件自动合成系统V2/responsive-f250f6905f404794",
     "filename": "29_8K红石原件自动合成系统V2[红石合成站].zip",
     "sha256": "0dafbd147a4312c262af1cba573bcbd7709b07ed6172f8fe6cf4891695a608e7"
   },
@@ -29,6 +31,8 @@
     "category": "其他杂物/仓库成品/全物品仓库",
     "preview": "/content/其他杂物/仓库成品/全物品仓库/CMIS-V5/preview.webp",
     "thumb": "/content/其他杂物/仓库成品/全物品仓库/CMIS-V5/thumb.webp",
+    "original": "/content/其他杂物/仓库成品/全物品仓库/CMIS-V5/preview.png",
+    "responsive": "/content/其他杂物/仓库成品/全物品仓库/CMIS-V5/responsive-792d37b4a9681c87",
     "filename": "CMIS-V5.0.litematic",
     "sha256": "7fb063f2098cc851dbc56185757e7af33cb40149bbfa69537da2634c15784f21"
   }
