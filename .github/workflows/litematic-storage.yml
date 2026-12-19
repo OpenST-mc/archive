@@ -3,8 +3,8 @@ name: Verify Litematic Storage
 on:
   push:
     paths:
-      - 'scripts/litematic-*.cjs'
-      - 'scripts/precomp-tool.cjs'
+      - 'cmd/litematic/**'
+      - 'go.mod'
       - 'test/**'
       - '**/*.litematic'
       - 'package.json'
@@ -12,8 +12,8 @@ on:
       - '.github/workflows/litematic-storage.yml'
   pull_request:
     paths:
-      - 'scripts/litematic-*.cjs'
-      - 'scripts/precomp-tool.cjs'
+      - 'cmd/litematic/**'
+      - 'go.mod'
       - 'test/**'
       - '**/*.litematic'
       - 'package.json'
@@ -36,8 +36,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
-          node-version: '24.22.1'
-      - run: npm test
-      - run: npm run litematic:verify
+          go-version: '1.27.x'
+          cache: false # Standard library only; there is no go.sum.
+      - name: Check Go formatting
+        if: runner.os == 'Linux' # Avoid checkout CRLF differences on Windows.
+        shell: bash
+        run: test -z "$(gofmt -l cmd/litematic)"
+      - run: go run ./cmd/litematic install
+      - run: go test ./...
+      - run: go run ./cmd/litematic verify
