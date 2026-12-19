@@ -4,11 +4,12 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 )
 
 func (a app) run(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("用法：litematic install|setup|restore|verify|export|decode|clean|smudge")
+		return fmt.Errorf("用法：litematic install|setup|restore|verify|history|export|decode|clean|smudge")
 	}
 	if args[0] != "clean" && args[0] != "smudge" {
 		return a.runCommand(args)
@@ -45,6 +46,8 @@ func (a app) runCommand(args []string) error {
 	case "decode":
 		flags.StringVar(&input, "input", "", "输入文件")
 		flags.StringVar(&output, "output", "", "输出文件（拒绝覆盖）")
+	case "history":
+		flags.StringVar(&output, "output", filepath.Join(a.cache(), "downloads"), "缓存内的历史导出目录")
 	case "restore", "verify":
 	default:
 		return fmt.Errorf("未知命令: %s", args[0])
@@ -80,6 +83,12 @@ func (a app) runCommand(args []string) error {
 			return err
 		}
 		fmt.Fprintf(os.Stderr, "逐字节验证通过：预处理 %d 个，原样保留 %d 个。\n", converted, passthrough)
+	case "history":
+		manifest, err := a.exportHistory(output)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "Exported %d historical blobs across %d revisions to %s\n", len(manifest.Files), len(manifest.Revisions), output)
 	case "export", "decode":
 		var data []byte
 		var err error
