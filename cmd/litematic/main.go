@@ -9,7 +9,7 @@ import (
 
 func (a app) run(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("用法：litematic install|setup|restore|verify|history|export|decode|clean|smudge")
+		return fmt.Errorf("用法：litematic install|setup|restore|verify|prepare|history|export|decode|clean|smudge")
 	}
 	if args[0] != "clean" && args[0] != "smudge" {
 		return a.runCommand(args)
@@ -48,7 +48,7 @@ func (a app) runCommand(args []string) error {
 		flags.StringVar(&output, "output", "", "输出文件（拒绝覆盖）")
 	case "history":
 		flags.StringVar(&output, "output", filepath.Join(a.cache(), "downloads"), "缓存内的历史导出目录")
-	case "restore", "verify":
+	case "restore", "verify", "prepare":
 	default:
 		return fmt.Errorf("未知命令: %s", args[0])
 	}
@@ -89,6 +89,11 @@ func (a app) runCommand(args []string) error {
 			return err
 		}
 		fmt.Fprintf(os.Stderr, "Exported %d historical blobs across %d revisions to %s\n", len(manifest.Files), len(manifest.Revisions), output)
+	case "prepare":
+		if err := a.prepareDownloads(); err != nil {
+			return err
+		}
+		fmt.Fprintln(os.Stderr, "Prepared original current and historical projections.")
 	case "export", "decode":
 		var data []byte
 		var err error

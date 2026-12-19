@@ -169,3 +169,33 @@ func TestHistoryRejectsShallowAndCorruptStorage(t *testing.T) {
 		t.Fatal("accepted incomplete history")
 	}
 }
+
+func TestPrepareRestoresCurrentContentAndRejectsLocalChanges(t *testing.T) {
+	a := historyFixture(t)
+	original, stored, _ := golden(t)
+	filename := filepath.Join(a.root, "current.litematic")
+	writeFixture(t, filename, stored)
+	commitFixture(t, a)
+	if err := a.prepareDownloads(); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := os.ReadFile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireBytes(t, restored, original)
+	if _, err := a.git("config", "--local", "--get", "filter.openst-litematic.clean"); err == nil {
+		t.Fatal("prepare configured Git")
+	}
+	changed := bytes.Clone(original)
+	changed[4] ^= 1
+	writeFixture(t, filename, changed)
+	if err := a.prepareDownloads(); err == nil {
+		t.Fatal("published local changes not present in the pinned revision")
+	}
+	restored, err = os.ReadFile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireBytes(t, restored, changed)
+}

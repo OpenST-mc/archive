@@ -156,3 +156,27 @@ func (a app) exportHistory(output string) (*downloadManifest, error) {
 	}
 	return manifest, nil
 }
+
+func (a app) prepareDownloads() error {
+	if _, err := a.installTool(""); err != nil {
+		return err
+	}
+	if _, err := a.restoreWorkingTree(); err != nil {
+		return err
+	}
+	manifest, err := a.exportHistory(filepath.Join(a.cache(), "downloads"))
+	if err != nil {
+		return err
+	}
+	for name, blob := range manifest.Trees[manifest.Revisions[manifest.Revision]] {
+		data, err := readFile(filepath.Join(a.root, filepath.FromSlash(name)))
+		if err != nil {
+			return err
+		}
+		file := manifest.Files[blob]
+		if len(data) != file.Size || digest(data) != file.SHA256 {
+			return fmt.Errorf("working projection differs from pinned revision: %s", name)
+		}
+	}
+	return nil
+}
