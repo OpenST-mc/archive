@@ -143,18 +143,38 @@ func (a app) exportHistory(output string) (*downloadManifest, error) {
 	if err := os.WriteFile(filepath.Join(stage, "manifest.json"), data, 0644); err != nil {
 		return nil, err
 	}
-	// Only replace the explicitly selected cache output after all decoding succeeds.
-	// RemoveAll does not traverse symlinks; output was checked against the cache root.
-	if err := os.RemoveAll(output); err != nil {
+	// Publish immutable assets before the manifest, without removing files that
+	// another build or local download may currently be reading.
+	if err := os.MkdirAll(filepath.Join(output, "assets"), 0755); err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(filepath.Dir(output), 0755); err != nil {
-		return nil, err
+	for _, file := range manifest.Files {
+		asset, err := readFile(filepath.Join(stage, "assets", file.SHA256))
+		if err != nil {
+			return nil, err
+		}
+		if err := publishDownload(filepath.Join(output, "assets", file.SHA256), asset); err != nil {
+			return nil, err
+		}
 	}
-	if err := os.Rename(stage, output); err != nil {
+	if err := publishDownload(filepath.Join(output, "manifest.json"), data); err != nil {
 		return nil, err
 	}
 	return manifest, nil
+}
+
+func publishDownload(filename string, data []byte) error {
+	if existing, err := readFile(filename); err == nil && bytes.Equal(existing, data) {
+		return nil
+	}
+	if err := atomicWrite(filename, data, 0644); err != nil {
+		// A concurrent publisher may have installed the same complete file.
+		if existing, readErr := readFile(filename); readErr == nil && bytes.Equal(existing, data) {
+			return nil
+		}
+		return err
+	}
+	return nil
 }
 
 func (a app) prepareDownloads() error {
