@@ -67,6 +67,12 @@ git add --renormalize -- ':(glob)**/*.litematic'
 
 ## 构建和历史导出
 
+网站构建应从仓库根目录执行 `go run ./cmd/litematic prepare`。它准备 Precomp、还原当前投影、导出所有可达历史，并校验工作区投影与当前固定提交一致，不配置 Git 过滤器。浅克隆会被拒绝，消费端必须先获取完整历史。
+
+历史产物位于 `.cache/litematic/downloads/`：`manifest.json` 将提交及文件路径映射到原始字节摘要，`assets/<sha256>` 保存去重后的原始内容。只发布清单引用的 assets，不能复制整个 `.cache`。`history` 命令可单独导出这些历史产物，保留旧 gzip、OSTLTM01 和 ZIP 例外的兼容性。
+
+本仓库 `npm run build` 在原有构建脚本前准备工具并还原当前投影；CI 先配置 required 过滤器并归一化受控上传，再生成原始字节的元数据摘要。图片构建参数和流程保持原样。
+
 ```sh
 # 已准备工具的构建环境中，还原当前工作区的存储表示
 go run ./cmd/litematic restore

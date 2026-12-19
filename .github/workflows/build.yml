@@ -11,6 +11,9 @@ on:
       - '**/*.zip'
       - '**/*.rar'
       - 'scripts/**'
+      - 'cmd/litematic/**'
+      - 'go.mod'
+      - '.gitattributes'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/build.yml'
@@ -51,15 +54,26 @@ jobs:
           node-version: '24.22.1'
           cache: npm
 
+      - name: Setup Go for litematic storage
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.27.x'
+          cache: false
+
       - name: Install Dependencies
         run: npm ci --no-audit --no-fund
+      - name: Restore and normalize projections before metadata generation
+        run: |
+          go run ./cmd/litematic setup
+          git add --renormalize -- ':(glob)**/*.litematic'
+          go run ./cmd/litematic verify
       - name: Force Rebuild Images
         if: github.event_name == 'workflow_dispatch' && inputs.force_images
         run: rm -f _meta/image-cache.json
 
       # .meta.json（稳定 id / 存档 sha256）、标签落位、预览图 / 缩略图、索引
       - name: Rebuild Metas, Placements, Images & Indexes
-        run: node scripts/build.js
+        run: npm run build
 
       - name: Commit Artifacts
         uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7.3.1
