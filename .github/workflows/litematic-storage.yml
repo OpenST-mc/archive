@@ -1,0 +1,43 @@
+name: Verify Litematic Storage
+
+on:
+  push:
+    paths:
+      - 'scripts/litematic-*.cjs'
+      - 'scripts/precomp-tool.cjs'
+      - 'test/**'
+      - '**/*.litematic'
+      - 'package.json'
+      - '.gitattributes'
+      - '.github/workflows/litematic-storage.yml'
+  pull_request:
+    paths:
+      - 'scripts/litematic-*.cjs'
+      - 'scripts/precomp-tool.cjs'
+      - 'test/**'
+      - '**/*.litematic'
+      - 'package.json'
+      - '.gitattributes'
+      - '.github/workflows/litematic-storage.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.1'
+      - run: npm test
+      - run: npm run litematic:verify

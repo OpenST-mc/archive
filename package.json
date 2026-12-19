@@ -4,7 +4,12 @@
   "private": true,
   "description": "OpenST 稿件数据库（由 website 仓库带历史迁移而来）",
   "scripts": {
-    "build": "node scripts/build.js"
+    "build": "node scripts/build.js",
+    "pretest": "node scripts/precomp-tool.cjs",
+    "test": "node --test test/*.test.cjs",
+    "litematic:setup": "node scripts/litematic-git.cjs setup",
+    "litematic:restore": "node scripts/litematic-git.cjs restore",
+    "litematic:verify": "node scripts/litematic-git.cjs verify"
   },
   "dependencies": {
     "sharp": "^0.34.5"
