@@ -4,7 +4,13 @@
   "private": true,
   "description": "OpenST 稿件数据库（由 website 仓库带历史迁移而来）",
   "scripts": {
-    "build": "node scripts/build.js"
+    "prebuild": "go run ./cmd/litematic install && go run ./cmd/litematic restore",
+    "build": "node scripts/build.js",
+    "pretest": "go run ./cmd/litematic install",
+    "test": "go test ./cmd/litematic",
+    "litematic:setup": "go run ./cmd/litematic setup",
+    "litematic:restore": "go run ./cmd/litematic restore",
+    "litematic:verify": "go run ./cmd/litematic verify"
   },
   "dependencies": {
     "sharp": "^0.34.5"
